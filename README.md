@@ -16,6 +16,8 @@ DriveFusion/
 
 The project uses a **local environment at** `.venv/` (not committed).
 
+If you **renamed or moved the repo folder**, delete `.venv` and recreate it. Conda prefix envs bake in the old absolute path (`waymo-localization` → broken `encodings` after rename).
+
 ### 1. Create `.venv`
 
 **Conda (recommended on macOS if** `python3.11` **is not on your PATH):**
@@ -36,26 +38,36 @@ python3.11 -m venv .venv
 
 ### 2. Activate
 
-**Conda prefix env:**
+This repo’s `.venv` is a **conda prefix env** (`conda create -p .venv ...`). Use **only**:
 
 ```bash
-conda activate /full/path/to/DriveFusion/.venv
+cd ~/waymo/DriveFusion
+conda activate "$PWD/.venv"
 ```
 
-**Shell venv:**
-
-```bash
-source .venv/bin/activate
-```
+Do **not** use `source .venv/bin/activate` on the same machine as conda `(base)` — `which python` can stay on `/opt/anaconda3` (3.12) even though the prompt says `(.venv)`.
 
 Confirm:
 
 ```bash
 python --version   # Python 3.11.x
-which python       # should point inside .venv
+which python       # .../DriveFusion/.venv/bin/python
 ```
 
 
+
+#### If the prompt is stuck on `(.venv)` after `conda deactivate`
+
+`conda deactivate` only exits **conda** layers `(base)`, not a prior `source .venv/bin/activate`. Run:
+
+```bash
+deactivate          # repeat until the (.venv) prefix is gone (may need 2–3 times)
+conda activate "$PWD/.venv"
+```
+
+Or open a **new terminal** tab and run only `conda activate "$PWD/.venv"` (never `source`).
+
+If you used `python3.11 -m venv .venv` instead of conda, then use `source .venv/bin/activate` / `deactivate` and skip conda for that env.
 
 ### 3. Install dependencies
 
