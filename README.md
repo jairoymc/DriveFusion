@@ -1,9 +1,30 @@
 # DriveFusion
 
-Waymo multi-sensor fusion and localization experiments.
+# DriveFusion
 
-The goal of DriveFusion is hands-on work with autonomous driving data: camera–LiDAR perception, BEV fusion, temporal models, tracking, and motion forecasting, using the [Waymo Open Dataset](https://waymo.com/open/) (v2 parquet components). This repo currently focuses on **loading**, **geometry**, and **matplotlib visualization** of GT labels and sensor data—not yet a full training pipeline.
+The goal of DriveFusion is to gain hands-on experience with autonomous driving data and modern deep learning architectures, focusing on **3D perception, multimodal BEV fusion, spatiotemporal modeling, foundation models, tracking, and motion forecasting**, using the [Waymo Open Dataset](https://waymo.com/open/) (v2 Parquet components).
 
+The project aims to progressively develop a multimodal, multitask, spatiotemporal perception system that combines camera and LiDAR observations into a shared learned representation of the driving environment.
+
+## Development Roadmap
+
+| Phase | Architecture | Objective |
+|---|---|---|
+| 0 | Data Pipeline and Geometry | Sensor loading, calibration, synchronization, motion compensation, and visualization |
+| 1 | PointPillars + CenterPoint | Train a LiDAR-only 3D object detector |
+| 2 | DINOv2 + Lift-Splat-Shoot | Leverage a pretrained visual foundation model and train a camera-only BEV detector |
+| 3 | BEVFusion | Fuse camera and LiDAR features into a unified spatial BEV representation |
+| 4 | Temporal BEV Transformer | Incorporate historical observations through ego-motion alignment and temporal attention |
+| 5 | Multitask Perception | Extend the shared spatiotemporal representation to 3D detection, velocity estimation, occupancy prediction, and semantic segmentation |
+| 6 | Multi-Object Tracking + Motion Transformer | Estimate object state histories and predict multiple possible future trajectories |
+
+## Current Status
+
+The repository currently focuses on **Phase 0: data loading, sensor geometry, motion compensation, temporal indexing, and Matplotlib visualization** of ground-truth labels and sensor observations.
+
+The next milestone is to establish a PyTorch training pipeline and train a LiDAR-only 3D object detector before progressively introducing camera features, multimodal fusion, and temporal modeling.
+
+Each phase will be independently trained and evaluated where applicable, enabling systematic comparisons of detection accuracy, temporal consistency, computational efficiency, and the contribution of individual architectural components.
 Development uses AI coding assistants where helpful; every change is **reviewed, run, and understood** before it is kept—treating generated code as a draft, not a black box.
 
 ## Layout
@@ -45,6 +66,8 @@ cd DriveFusion
 python3.11 -m venv .venv
 ```
 
+
+
 ### 2. Activate
 
 This repo’s `.venv` is a **conda prefix env** (`conda create -p .venv ...`). Use **only**:
@@ -62,6 +85,8 @@ Confirm:
 python --version   # Python 3.11.x
 which python       # .../DriveFusion/.venv/bin/python
 ```
+
+
 
 #### If the prompt is stuck on `(.venv)` after `conda deactivate`
 
@@ -133,21 +158,25 @@ segment_id = dataset.get_segment_ids()[0]
 ts = dataset.get_timestamps(segment_id)[0]
 ```
 
+
+
 ## `WaymoDataset`
 
 `datasets.waymo.WaymoDataset` reads filtered rows from the parquets above.
 
-| Area | Methods |
-|------|---------|
-| Index | `get_segment_ids`, `get_timestamps` |
-| Camera | `get_camera_image`, `get_camera_calibration`, `get_2d_labels` / `get_2d_boxes` |
-| LiDAR | `get_lidar_range_image`, `get_lidar_calibration`, `get_lidar_pose_range_image` |
+
+| Area          | Methods                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Index         | `get_segment_ids`, `get_timestamps`                                                                                   |
+| Camera        | `get_camera_image`, `get_camera_calibration`, `get_2d_labels` / `get_2d_boxes`                                        |
+| LiDAR         | `get_lidar_range_image`, `get_lidar_calibration`, `get_lidar_pose_range_image`                                        |
 | Labels / pose | `get_3d_labels` / `get_3d_boxes` (boxes in **vehicle** frame; `velocities` in **global** ENU m/s), `get_vehicle_pose` |
-| Temporal | `get_sequence` — backward stride from an end timestamp, returned **oldest → newest** |
+| Temporal      | `get_sequence` — backward stride from an end timestamp, returned **oldest → newest**                                  |
+
 
 **Caching:** `WaymoDataset(root, max_segments=2)` keeps up to `max_segments` segments in memory. Per segment, the loader caches frame timestamps, full tables for calibrations, `vehicle_pose`, `camera_box`, and `lidar_box`, and serves them via in-memory filters. **Camera images** and **lidar range** data still use per-call parquet reads (heavy payloads).
 
-**`Frame`:** `datasets.frame.Frame` is the unified per-timestamp container (`CameraFrame`, `LidarFrame`, 3D GT). `get_frame` / `get_sequence` are the intended API; per-sensor frame assembly is still being wired—notebooks today call the granular getters above plus `visualization.*`.
+`Frame`**:** `datasets.frame.Frame` is the unified per-timestamp container (`CameraFrame`, `LidarFrame`, 3D GT). `get_frame` / `get_sequence` are the intended API; per-sensor frame assembly is still being wired—notebooks today call the granular getters above plus `visualization.`*.
 
 ## Visualization
 
