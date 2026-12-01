@@ -2,17 +2,26 @@
 
 Waymo multi-sensor fusion and localization experiments.
 
-The goal of DriveFusion is to gain hands-on experience with autonomous driving datasets, sensor modalities, and state-of-the-art perception and prediction methods by building an end-to-end camera-LiDAR perception pipeline using the Waymo Open Dataset. The project focuses on 3D object detection, multimodal BEV fusion, temporal transformers, multi-object tracking, and motion forecasting, with an emphasis on understanding the underlying algorithms, system architecture, and practical deployment challenges.
+The goal of DriveFusion is hands-on work with autonomous driving data: camera–LiDAR perception, BEV fusion, temporal models, tracking, and motion forecasting, using the [Waymo Open Dataset](https://waymo.com/open/) (v2 parquet components). This repo currently focuses on **loading**, **geometry**, and **matplotlib visualization** of GT labels and sensor data—not yet a full training pipeline.
+
+Development uses AI coding assistants where helpful; every change is **reviewed, run, and understood** before it is kept—treating generated code as a draft, not a black box.
 
 ## Layout
 
 ```text
 DriveFusion/
   src/
-    drivefusion/          # Python package (import drivefusion.*)
-  data/raw/               # parquets & videos (gitignored)
+    datasets/             # WaymoDataset, Frame types (import datasets.*)
+    geometry/             # boxes, camera projection, lidar deskew (import geometry.*)
+    visualization/        # plotting helpers (import visualization.*)
+  notebooks/
+    visualization.ipynb   # GT overlays, range images, BEV
+  tests/
+  data/raw/               # per-component parquets (gitignored)
   .venv/                  # local env (gitignored)
 ```
+
+Editable install (`pip install -e .`) puts `src/` on the path so notebooks use `from datasets.waymo import WaymoDataset` (see `pyproject.toml` → `[tool.pytest.ini_options] pythonpath`).
 
 ## Environment (Python 3.11)
 
@@ -36,8 +45,6 @@ cd DriveFusion
 python3.11 -m venv .venv
 ```
 
-
-
 ### 2. Activate
 
 This repo’s `.venv` is a **conda prefix env** (`conda create -p .venv ...`). Use **only**:
@@ -56,8 +63,6 @@ python --version   # Python 3.11.x
 which python       # .../DriveFusion/.venv/bin/python
 ```
 
-
-
 #### If the prompt is stuck on `(.venv)` after `conda deactivate`
 
 `conda deactivate` only exits **conda** layers `(base)`, not a prior `source .venv/bin/activate`. Run:
@@ -73,23 +78,86 @@ If you used `python3.11 -m venv .venv` instead of conda, then use `source .venv/
 
 ### 3. Install dependencies
 
-With the env activated:
+Core deps are declared in `pyproject.toml` (numpy, pyarrow, pillow, matplotlib, scipy, imageio, …). With the env activated:
 
 ```bash
 pip install --upgrade pip
-pip install -e .
+pip install -e ".[test]"
+```
+
+**Notebook / optional extras** (not all in `pyproject.toml` yet):
+
+```bash
 pip install torch torchvision
-pip install scipy "opencv-python>=4.8,<5" matplotlib
-pip install rerun-sdk pyyaml tqdm pytest
-pip install jupyter ipykernel open3d
+pip install "opencv-python>=4.8,<5"
+pip install rerun-sdk pyyaml tqdm jupyter ipykernel open3d
 ```
 
 Use `opencv-python` **4.x** (wheels). Unpinned `opencv-python` on some platforms may build OpenCV 5 from source and take a long time.
 
+### 4. Tests
+
+```bash
+pytest
+```
+
+Smoke tests run without full Waymo data; integration tests skip if `data/raw/` sample segments are missing.
+
 ## Data
 
-Waymo parquet segments and derived videos live under `data/raw/` (gitignored). Download from GCS separately.
+Waymo v2 **component parquets** live under `data/raw/` (gitignored). Each component is a folder; one file per segment:
+
+```text
+data/raw/
+  camera_image/{segment_id}.parquet
+  camera_box/
+  camera_calibration/
+  lidar/
+  lidar_calibration/
+  lidar_pose/
+  lidar_box/
+  vehicle_pose/
+  …
+```
+
+Download from GCS separately ([Waymo Open Dataset](https://waymo.com/open/download/)).
+
+Point the loader at the raw root:
+
+```python
+from pathlib import Path
+from datasets.waymo import WaymoDataset
+
+dataset = WaymoDataset(Path("data/raw"))
+segment_id = dataset.get_segment_ids()[0]
+ts = dataset.get_timestamps(segment_id)[0]
+```
+
+## `WaymoDataset`
+
+`datasets.waymo.WaymoDataset` reads filtered rows from the parquets above.
+
+| Area | Methods |
+|------|---------|
+| Index | `get_segment_ids`, `get_timestamps` |
+| Camera | `get_camera_image`, `get_camera_calibration`, `get_2d_labels` / `get_2d_boxes` |
+| LiDAR | `get_lidar_range_image`, `get_lidar_calibration`, `get_lidar_pose_range_image` |
+| Labels / pose | `get_3d_labels` / `get_3d_boxes` (boxes in **vehicle** frame; `velocities` in **global** ENU m/s), `get_vehicle_pose` |
+| Temporal | `get_sequence` — backward stride from an end timestamp, returned **oldest → newest** |
+
+**Caching:** `WaymoDataset(root, max_segments=2)` keeps up to `max_segments` segments in memory. Per segment, the loader caches frame timestamps, full tables for calibrations, `vehicle_pose`, `camera_box`, and `lidar_box`, and serves them via in-memory filters. **Camera images** and **lidar range** data still use per-call parquet reads (heavy payloads).
+
+**`Frame`:** `datasets.frame.Frame` is the unified per-timestamp container (`CameraFrame`, `LidarFrame`, 3D GT). `get_frame` / `get_sequence` are the intended API; per-sensor frame assembly is still being wired—notebooks today call the granular getters above plus `visualization.*`.
+
+## Visualization
+
+Use `visualization` for matplotlib figures (see `notebooks/visualization.ipynb`):
+
+- **Camera:** `plot_camera_grid_2d_and_3d_boxes` — 2D `camera_box` vs projected 3D `lidar_box` mosaic
+- **LiDAR:** `plot_range_image`, `plot_range_depth`, `plot_gt_lidar_3d_and_bev` (deskewed TOP cloud + GT wireframes + BEV)
+
+Geometry helpers live under `geometry/` (3D box wireframes, pinhole projection, range-image → XYZ, motion compensation).
 
 ## Git
 
-Commit `src/`, `pyproject.toml`, and this README. Do **not** commit `.venv/`, `data/`, or `__pycache__/`.
+Commit `src/`, `tests/`, `notebooks/`, `pyproject.toml`, and this README. Do **not** commit `.venv/`, `data/`, `__pycache__/`, or `.pytest_cache/`.
