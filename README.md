@@ -2,6 +2,8 @@
 
 Waymo multi-sensor fusion and localization experiments.
 
+The goal of DriveFusion is to gain hands-on experience with autonomous driving datasets, sensor modalities, and state-of-the-art perception and prediction methods by building an end-to-end camera-LiDAR perception pipeline using the Waymo Open Dataset. The project focuses on 3D object detection, multimodal BEV fusion, temporal transformers, multi-object tracking, and motion forecasting, with an emphasis on understanding the underlying algorithms, system architecture, and practical deployment challenges.
+
 ## Layout
 
 ```text
