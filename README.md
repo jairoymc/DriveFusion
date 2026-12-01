@@ -1,7 +1,5 @@
 # DriveFusion
 
-# DriveFusion
-
 The goal of DriveFusion is to gain hands-on experience with autonomous driving data and modern deep learning architectures, focusing on **3D perception, multimodal BEV fusion, spatiotemporal modeling, foundation models, tracking, and motion forecasting**, using the [Waymo Open Dataset](https://waymo.com/open/) (v2 Parquet components).
 
 The project aims to progressively develop a multimodal, multitask, spatiotemporal perception system that combines camera and LiDAR observations into a shared learned representation of the driving environment.
@@ -11,12 +9,18 @@ The project aims to progressively develop a multimodal, multitask, spatiotempora
 | Phase | Architecture | Objective |
 |---|---|---|
 | 0 | Data Pipeline and Geometry | Sensor loading, calibration, synchronization, motion compensation, and visualization |
-| 1 | PointPillars + CenterPoint | Train a LiDAR-only 3D object detector |
-| 2 | DINOv2 + Lift-Splat-Shoot | Leverage a pretrained visual foundation model and train a camera-only BEV detector |
-| 3 | BEVFusion | Fuse camera and LiDAR features into a unified spatial BEV representation |
-| 4 | Temporal BEV Transformer | Incorporate historical observations through ego-motion alignment and temporal attention |
-| 5 | Multitask Perception | Extend the shared spatiotemporal representation to 3D detection, velocity estimation, occupancy prediction, and semantic segmentation |
-| 6 | Multi-Object Tracking + Motion Transformer | Estimate object state histories and predict multiple possible future trajectories |
+| 1 | CenterPoint-Pillar | Train a LiDAR-only 3D object detector using learned pillar features, a BEV CNN backbone, and a center-based detection head for bounding box and velocity estimation |
+| 2 | DINOv2 + Lift-Splat-Shoot + CenterPoint Head | Leverage a pretrained visual foundation model and train a camera-only BEV detector |
+| 3 | BEVFusion | Train a multimodal fusion network and fine-tune the LiDAR and camera encoders to produce a unified spatial BEV representation |
+| 4 | Temporal BEV Transformer | Train a temporal attention module to aggregate historical multimodal BEV features through ego-motion alignment and temporal modeling |
+| 5 | Multitask Perception | Extend the shared spatiotemporal representation with occupancy prediction and semantic segmentation heads alongside 3D detection and velocity estimation |
+| 6 | Multi-Object Tracking + Motion Transformer | Associate detections across frames, estimate object state histories, and train a motion forecasting model to predict multiple possible future trajectories |
+
+### Full architecture and training plan
+
+Diagram of the target stack (inputs → BEV branches → fusion → temporal transformer → task heads) and what is trainable in **Phase 1** (CenterPoint-Pillar) vs. later phases. Blue/green = trainable by phase; grey = frozen pretrained (e.g. DINOv2).
+
+![DriveFusion full architecture and training plan](docs/images/architecture-training-plan.jpg)
 
 ## Current Status
 
@@ -37,6 +41,8 @@ DriveFusion/
     visualization/        # plotting helpers (import visualization.*)
   notebooks/
     visualization.ipynb   # GT overlays, range images, BEV
+  docs/
+    images/               # architecture / roadmap figures
   tests/
   data/raw/               # per-component parquets (gitignored)
   .venv/                  # local env (gitignored)
@@ -176,7 +182,7 @@ ts = dataset.get_timestamps(segment_id)[0]
 
 **Caching:** `WaymoDataset(root, max_segments=2)` keeps up to `max_segments` segments in memory. Per segment, the loader caches frame timestamps, full tables for calibrations, `vehicle_pose`, `camera_box`, and `lidar_box`, and serves them via in-memory filters. **Camera images** and **lidar range** data still use per-call parquet reads (heavy payloads).
 
-`Frame`**:** `datasets.frame.Frame` is the unified per-timestamp container (`CameraFrame`, `LidarFrame`, 3D GT). `get_frame` / `get_sequence` are the intended API; per-sensor frame assembly is still being wired—notebooks today call the granular getters above plus `visualization.`*.
+**`Frame`:** `datasets.frame.Frame` is the unified per-timestamp container (`CameraFrame`, `LidarFrame`, 3D GT). `get_frame` / `get_sequence` are the intended API; per-sensor frame assembly is still being wired—notebooks today call the granular getters above plus `visualization.*`.
 
 ## Visualization
 
@@ -189,4 +195,4 @@ Geometry helpers live under `geometry/` (3D box wireframes, pinhole projection, 
 
 ## Git
 
-Commit `src/`, `tests/`, `notebooks/`, `pyproject.toml`, and this README. Do **not** commit `.venv/`, `data/`, `__pycache__/`, or `.pytest_cache/`.
+Commit `src/`, `tests/`, `notebooks/`, `docs/`, `pyproject.toml`, and this README. Do **not** commit `.venv/`, `data/`, `__pycache__/`, or `.pytest_cache/`.
