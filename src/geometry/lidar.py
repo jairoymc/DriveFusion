@@ -15,7 +15,16 @@ def range_image_to_vehicle_xyz(range_image: np.ndarray, cal: dict) -> np.ndarray
     _, w = r.shape # Width represents the number of columns (aka azimuths) in the range image
     extrinsic = cal["extrinsic_4x4"]
     # Row 0 = top of image = max inclination; Waymo stores inclinations in opposite order.
-    incl = cal["beam_inclination"]["values"][::-1].astype(np.float64)
+    values = np.asarray(cal["beam_inclination"]["values"])
+    if values.ndim == 0 or values.size == 0 or not np.isfinite(values).all():
+        # If the beam inclinations are not provided, we use a linear interpolation between the minimum and maximum inclinations.
+        h = r.shape[0]
+        incl_min = float(cal["beam_inclination"]["min"])
+        incl_max = float(cal["beam_inclination"]["max"])
+        incl = np.linspace(incl_max, incl_min, h, dtype=np.float64)
+    else:
+        # If the beam inclinations are provided, we use the provided values.
+        incl = values[::-1].astype(np.float64)
 
     # Yaw of LiDAR +x in vehicle frame; centers column mapping on vehicle forward (+x).
     az_correction = np.arctan2(extrinsic[1, 0], extrinsic[0, 0])
