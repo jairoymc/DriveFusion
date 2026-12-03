@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from src.models.encoders.lidar.bev_grid import BEVGridConfig
+from geometry.bev_grid import BEVGridConfig
 
 
 class Pillarization(nn.Module):
@@ -52,4 +52,64 @@ class Pillarization(nn.Module):
 
         return coords
 
-    
+    def _group_points_by_pillar(self, coords):
+        """
+        Group the points by pillar 
+
+        Args:
+            coords: The coordinates of the points (N, 2)
+
+        Returns:
+            pillar_coords: Unique coordinates of the pillars (M, 2)
+            pillar_indices: The indices of the points in the pillars (N)
+            pillar_counts: The number of points in each pillar (M,)
+        """
+        pillar_coords, pillar_indices, pillar_counts = torch.unique(
+            coords, dim=0, 
+            return_inverse=True, 
+            return_counts=True
+            )
+        return pillar_coords, pillar_indices, pillar_counts
+
+    def _pad_points_to_pillar(
+        self,
+        points: torch.Tensor,
+        pillar_coords: torch.Tensor,
+        pillar_indices: torch.Tensor,
+    ) -> torch.Tensor:
+        """
+        Stack points into a fixed-size pillar tensor.
+
+        Args:
+            points: Filtered point features (N, C).
+            pillar_coords: Unique pillar cell indices (M, 2).
+            pillar_indices: Pillar id per point, 0..M-1 (N,).
+
+        Returns:
+            Pillar tensor (M, max_points_per_pillar, C). Extra points per cell are
+            dropped; shorter pillars stay zero-padded.
+        """
+
+        # TODO: Implement this in a more efficient way - vectorized implementation
+        # TODO: Randomly sample points from each pillar if the number of points is greater than the max points per pillar
+        num_pillars = pillar_coords.shape[0]
+        k = self.max_points_per_pillar
+        num_features = points.shape[1] if points.ndim == 2 else 0
+        device, dtype = points.device, points.dtype
+
+        pillar_points = torch.zeros(
+            num_pillars, k, num_features, dtype=dtype, device=device
+        )
+        if points.numel() == 0:
+            return pillar_points
+
+        for pillar_idx in range(num_pillars):
+            cell_points = points[pillar_indices == pillar_idx]
+            n = cell_points.shape[0]
+            if n > k:
+                cell_points = cell_points[:k]
+            elif n < k:
+                pad = torch.zeros(k - n, num_features, dtype=dtype, device=device)
+                cell_points = torch.cat([cell_points, pad], dim=0)
+            pillar_points[pillar_idx] = cell_points
+        return pillar_points
