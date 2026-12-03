@@ -113,3 +113,31 @@ class Pillarization(nn.Module):
                 cell_points = torch.cat([cell_points, pad], dim=0)
             pillar_points[pillar_idx] = cell_points
         return pillar_points
+
+    def forward(self, points: torch.Tensor) -> torch.Tensor:
+        """
+        Forward pass of the Pillarization layer.
+
+        Args:
+            points: The points to pillarize (N, C)
+
+        Returns:
+            dict with:
+            pillars: (M, max_points_per_pillar, C)
+            coordinates: (M, 2) pillar indices (ix, iy)
+            num_points: (M,) non-padded points per pillar, at most ``max_points_per_pillar``
+        """
+        points = self._filter_points(points)
+        coords = self._compute_pillar_coordinates(points)
+        pillar_coords, pillar_indices, pillar_counts = self._group_points_by_pillar(coords)
+        pillar_points = self._pad_points_to_pillar(points, pillar_coords, pillar_indices)
+        retained = torch.minimum(
+            pillar_counts,
+            torch.tensor(self.max_points_per_pillar, device=pillar_counts.device),
+        )
+
+        return {
+            "pillars": pillar_points,
+            "coordinates": pillar_coords,
+            "num_points": retained,
+        }

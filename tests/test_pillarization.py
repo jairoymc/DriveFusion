@@ -114,6 +114,20 @@ def test_unsorted_pillar_indices_order_independent(pillarizer: Pillarization):
         )
 
 
+def test_forward_num_points_capped_at_max_per_pillar(pillarizer: Pillarization):
+    points = torch.tensor(
+        [
+            [0.1, 0.1, 0.0, 1.0],
+            [0.2, 0.2, 0.0, 2.0],
+            [0.3, 0.3, 0.0, 3.0],
+            [0.4, 0.4, 0.0, 4.0],
+        ]
+    )
+    out = pillarizer(points)
+    assert out["num_points"].max().item() <= K
+    assert out["num_points"].tolist() == [K]
+
+
 def test_preserves_point_features(pillarizer: Pillarization):
     points = torch.tensor(
         [
