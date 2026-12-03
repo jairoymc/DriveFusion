@@ -1,3 +1,26 @@
+"""
+Pillar feature network
+
+Input:
+- Pillar coordinates (x, y)
+- Pillar points (x, y, z, i)
+
+Output:
+- Pillar features (M, 32) - M is the number of pillars
+
+The pillar feature network is a simple point cloud encoder that takes in the pillar coordinates and points, and outputs a 32-dimensional feature vector for each pillar.
+
+The pillar coordinates are the (x, y) coordinates of the pillar in the BEV grid.
+
+The pillar points are the points in the pillar.
+
+The number of points in each pillar is the number of points in the pillar.
+
+
+
+"""
+
+
 import torch
 import torch.nn as nn
 
@@ -9,6 +32,20 @@ class PillarFeatureNet(nn.Module):
         super().__init__()
         self.grid = grid
         self.in_channels = in_channels
+        self.out_channels = out_channels
+
+        # Add 5 channels for the decorated points
+        # Channels: XYZI (4), cluster offset (3), pillar center offset (2)
+        self.decorated_channels = in_channels + 5
+        
+        self.linear = nn.Linear(
+            self.decorated_channels,
+            out_channels,
+            bias=False,
+        )
+
+        self.norm = nn.BatchNorm1d(out_channels)
+        self.relu = nn.ReLU()
 
     def _pillar_centers_xy(self, pillar_coords: torch.Tensor) -> torch.Tensor:
         """Pillar cell centers in vehicle frame, shape (M, 2). ``pillar_coords`` are (ix, iy)."""
@@ -108,6 +145,7 @@ class PillarFeatureNet(nn.Module):
         point_features[valid] = valid_features
 
         # Max pooling across points: (M, 32)
+        # Max pooling is used to aggregate the point features into a single feature vector for each pillar.
         pillar_features = point_features.max(dim=1).values
 
         return pillar_features

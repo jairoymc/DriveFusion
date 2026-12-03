@@ -12,7 +12,6 @@ def collate_fn(samples):
     class_ids: List[int] dtype=torch.long
     velocities: List[torch.Tensor] dtype=torch.float32
     points: List[torch.Tensor] dtype=torch.float32
-
     """
 
     batch = {
